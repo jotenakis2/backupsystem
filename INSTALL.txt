@@ -1,5 +1,5 @@
 INSTALLATION
-git clone https://github.com/jotenakis2/backupsystem
+git clone https://codeberg.org/jotenakis/backupsystem
 cd backupsystem
 chmod +x backupsystem
 sudo cp backupsystem /usr/local/bin/
