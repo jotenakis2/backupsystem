@@ -53,7 +53,7 @@ Au premier lancement du script, il va créer des modèles des fichiers de config
 Une tâche cron peut être ajoutée pour automatiser des sauvegardes :
 	
 ```
-        - Par exemple, ajouter la ligne suivante dans /etc/crontab pour une sauvegarde automatique toutes les 6 heures
+    - Par exemple, ajouter la ligne suivante dans /etc/crontab pour une sauvegarde automatique toutes les 6 heures
 	0 */6 * * * root /usr/local/bin/backupsystem
 
 	- Ou bien, pour une sauvegarde automatique mensuelle le 1er à 20h10
