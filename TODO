@@ -1,5 +1,6 @@
 # TODO list
-- mode interactif,
-- gestion multi-utilisateurs (pour les crontabs),
-- gestion multi-dossiers pour la sauvegarde spécifique,
-- améliorer la gestion des dépendances (facultatives/obligatoires).
+
+- Ajout d'un mode interactif qui posera toutes les questions à l'utilisateurs.
+
+- Amélioration de la gestion des erreurs.
+
