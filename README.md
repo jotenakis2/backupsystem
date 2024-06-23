@@ -4,7 +4,6 @@ Script de sauvegarde backupsystem basée sur rsync.
 ## Utilisation :
 **sudo backupsystem [-0] [-C] [-H] [-R] [-v] [-a] [-A] [-c] [-V] [-X] [-h] [-D] [-d] [-B] [-S] [-E] [-W] [-m] [-f myfile.conf]**
 
-Copier le script, par exemple, dans /usr/local/bin et rendez-le executable avec la commande sudo chmod +x /usr/local/bin/backupsystem.
 
 ## Description :
 Ce script doit être lancé avec les privilèges du superutilisateur root (voir les commandes sudo ou su).
