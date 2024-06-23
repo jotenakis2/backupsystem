@@ -1,0 +1,14 @@
+*.tmp
+*.iso
+*.img
+*.qcow2
+fish_history
+pCloudDrive/*
+.pcloud/*
+.gvfs/*
+.thumbnails/*
+Trash/*
+.local/share/Trash/*
+lost+found/*
+.cache/*
+cache/*
