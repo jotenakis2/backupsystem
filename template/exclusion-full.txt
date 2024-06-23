@@ -18,7 +18,6 @@ cache/*
 *.iso
 *.img
 *.qcow2
-fish_history
 pCloudDrive/*
 .pcloud/*
 .gvfs/*
