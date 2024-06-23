@@ -28,23 +28,37 @@
 
 **Améliorations :**
 
-	- Dans le fichier de conf, ajout d'une option de synchronisation de la sauvegarde SPÉCIFIQUE.
-		Dorénavant les sauvegardes SPÉCIFIQUE et COMPLÈTE ont chacune la possibilité de procéder à une synchronisation ou pas.
+- Dans le fichier de conf, ajout d'une option de synchronisation de la sauvegarde SPÉCIFIQUE.
+  Dorénavant les sauvegardes SPÉCIFIQUE et COMPLÈTE ont chacune la possibilité de procéder à une synchronisation ou pas.
 	
-	- Ajout de l'option rsync "-i" dans les options par défaut pour ajouter plus d'informations dans les logs.
+- Ajout de l'option rsync "-i" dans les options par défaut pour ajouter plus d'informations dans les logs.
 	
-	- Nouvel indicateur de progression (spinner).
+- Nouvel indicateur de progression (spinner).
 	
-	- Mouvelle sauvegarde ADDITIONNELLE avec plus de données.
-	
-	- Corrections de bugs, améliorations mineures diverses.
+- Mouvelle sauvegarde ADDITIONNELLE avec plus de données.
 
-	- Nettoyage de code.
+- Le mode RESTAURATION permet maintenant de restaurer également la sauvegarde ADDITIONNELLE (dans le dossier root du dossier de restauration).
+	
+- Corrections de bugs, améliorations cosmétiques diverses.
 
-**En conséquence il faut supprimer vos fichiers de conf /etc/backupsystem/backupsystem.conf** 
-**pour que le script génère un nouveau modèle compatible avec la version 1.4 du script.**
+- Dorénavant le script gère automatiquement les utilisateurs déclarés sur le système (user avec un shell déclaré).
+  En conséquence il n'y a plus le champ user dans le fichier de configuration.
 
-Contenu du nouveau fichier de configuration par défaut du script en version 1.4 :
+- Nettoyage de code.
+
+
+
+**Reste à faire :**
+- Ajout d'un mode interactif qui posera toutes les questions à l'utilisateurs.
+
+- Amélioration de la gestion des erreurs.
+
+
+
+**En conséquence des divers changements, il faut supprimer votre fichier de configuration du script (/etc/backupsystem/backupsystem.conf et vos éventuels fichiers customisés supplémentaires) pour que le script génère un nouveau modèle compatible avec la version 1.4.**
+
+
+**Contenu du nouveau fichier de configuration par défaut du script en version 1.4 :**
 
 ```
 # dossier spécifique à sauvegarder
@@ -86,7 +100,7 @@ RSYNCD_SHARE_NAME="rsyncnas"
 CLOUDSERVER="PCloud:"
 ```
 
-----------------------------------------------------------------------------
+---------------------------------------------------------------------------------------------------------------
 
 # backupsystem
 Script de sauvegarde backupsystem basée sur rsync.
