@@ -1,4 +1,4 @@
-# backupsystem
+# Backupsystem
 Script de sauvegarde backupsystem basée sur rsync.
 
 # Utilisation :
