@@ -1,4 +1,4 @@
-**INSTALLATION**
+# INSTALLATION
 
 git clone https://codeberg.org/jotenakis/backupsystem
 
