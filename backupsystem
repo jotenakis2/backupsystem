@@ -729,7 +729,6 @@ cache/*
 *.iso
 *.img
 *.qcow2
-fish_history
 pCloudDrive/*
 .pcloud/*
 .gvfs/*
@@ -742,7 +741,6 @@ echo '*.tmp
 *.iso
 *.img
 *.qcow2
-fish_history
 pCloudDrive/*
 .pcloud/*
 .gvfs/*
