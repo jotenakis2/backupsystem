@@ -2,7 +2,7 @@
 Script de sauvegarde backupsystem basée sur rsync.
 
 ## Utilisation :
-*sudo backupsystem [-0] [-C] [-H] [-R] [-v] [-a] [-A] [-c] [-V] [-X] [-h] [-D] [-d] [-B] [-S] [-E] [-W] [-m] [-f myfile.conf]*
+**sudo backupsystem [-0] [-C] [-H] [-R] [-v] [-a] [-A] [-c] [-V] [-X] [-h] [-D] [-d] [-B] [-S] [-E] [-W] [-m] [-f myfile.conf]**
 
 Copier le script, par exemple, dans /usr/local/bin et rendez-le executable avec la commande sudo chmod +x /usr/local/bin/backupsystem.
 
@@ -45,14 +45,14 @@ Au premier lancement du script, il va créer des modèles des fichiers de config
 ## Options disponibles :
 	
 ```
--h              : affiche cette aide,
+-h              : affiche l'aide,
 -v              : affiche le numéro de version & quitte,
 -c              : vérifie & affiche la configuration, et contrôle que toutes les commandes nécessaires sont disponibles,
 -0              : détruit le log à la fin du processus (mode "nolog"),
 -X              : affiche le log à la fin du processus,
 -V              : mode bavard,
 -m              : envoie le log par email à la fin de la sauvegarde,
-		  			nécessite l'installation et la configuration d'un logiciel smtp (comme msmtp),
+		  		  nécessite l'installation et la configuration d'un logiciel smtp (comme msmtp),
 -D              : supprime les sauvegardes de la machine,
 -B				: supprime les restaurations de la machine,
 -d              : efface les logs de la machine,
@@ -62,7 +62,7 @@ Au premier lancement du script, il va créer des modèles des fichiers de config
 -a              : lance une sauvegarde puis crée une archive tar.zst du dossier de sauvegarde,
 -A              : transfère l'archive existante tar.zst (pas de sauvegarde préalable) dans le cloud avec rclone,
 -R              : restaure les sauvegardes COMPLÈTE, SPÉCIFIQUE et ADDITIONNELLE dans les dossiers définis,
-					(point de montage local ou distant),
+				  (point de montage local ou distant),
 -C              : pour ne pas faire la sauvegarde/restauration COMPLÈTE et la sauvegarde/restauration ADDITIONNELLE,
 -H              : pour ne pas faire la sauvegarde/restauration SPÉCIFIQUE,
 -f myfile.conf  : pour utiliser un fichier de configuration alternatif (myfile.conf).
