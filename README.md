@@ -1,12 +1,12 @@
-# Backupsystem
+# BACKUPSYSTEM
 Script de sauvegarde backupsystem basée sur rsync.
 
-# Utilisation :
+## Utilisation :
 *sudo backupsystem [-0] [-C] [-H] [-R] [-v] [-a] [-A] [-c] [-V] [-X] [-h] [-D] [-d] [-B] [-S] [-E] [-W] [-m] [-f myfile.conf]*
 
 Copier le script, par exemple, dans /usr/local/bin et rendez-le executable avec la commande sudo chmod +x /usr/local/bin/backupsystem.
 
-# Description :
+## Description :
 Ce script doit être lancé avec les privilèges du superutilisateur root (voir les commandes sudo ou su).
 Il permet une sauvegarde incrémentielle COMPLÈTE de votre système (dossier racine /),
 ainsi qu'une sauvegarde incrémentielle d'un dossier SPÉCIFIQUE (par exemple /home).
@@ -30,10 +30,10 @@ Le script peut effectuer la sauvegarde sur un démon rsyncd distant ou dans un d
 Le script permet également la RESTAURATION de la sauvegarde courante (dans des points de montage locaux ou distants).
 
 
-# Dossier de configuration :
+## Dossier de configuration :
 /etc/backupsystem
 
-# Fichiers de configuration :
+## Fichiers de configuration :
 - backupsystem.conf, contient les options du script tel que, par exemple, le dossier de sauvegarde SPÉCIFIQUE.
  
 - exclusion-full.txt, contient la liste des dossiers et fichiers exclus de la sauvegarde COMPLÈTE.
@@ -42,7 +42,7 @@ Le script permet également la RESTAURATION de la sauvegarde courante (dans des 
 
 Au premier lancement du script, il va créer des modèles des fichiers de configuration à ajuster à votre système.
 
-# Options disponibles :
+## Options disponibles :
 	
 ```
 -h              : affiche cette aide,
@@ -67,7 +67,7 @@ Au premier lancement du script, il va créer des modèles des fichiers de config
 -H              : pour ne pas faire la sauvegarde/restauration SPÉCIFIQUE,
 -f myfile.conf  : pour utiliser un fichier de configuration alternatif (myfile.conf).
 ```
-# Automatisation :
+## Automatisation :
 Une tâche cron peut être ajoutée pour automatiser des sauvegardes :
 	
 ```
