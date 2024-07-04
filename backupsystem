@@ -1,13 +1,22 @@
 #!/bin/bash
-version="1.4.1"
+version="1.4.2"
 #################################################
 # Copyright OLIVIER LORILLU                     #
 # ce script est sous license GPL                #
 # https://www.gnu.org/licenses/gpl.html         #
 # To do List :                                  #
 #			   - mode interactif				#
-#			   - set -e ?						#
+#			   - set -e ?                       #
+#              - multi dir backup specifique    #
 #################################################
+# Changelog 1.4.2
+#   - l'option -A se fait maintenant en lançant une sauvegarde préalable (si on veut on peut ajouter -C -H pour ne pas lancer de sauvegarde)
+#   - ajout de l'option -k pour supprimer la sauvegarde SPÉCIFIQUE
+#   - ajout de l'option -K pour supprimer les sauvegardes COMPLÈTE et ADDITIONNELLE
+#
+#
+#
+#
 set -u
 #set -e
 set -o pipefail
@@ -195,7 +204,7 @@ BAVARD(){
 }
 ################################################################################################################################
 usage(){
-	cecho "[INFO]" "$vert" -n && echo " utilisation: sudo $(basename "$scriptfullname") [-0] [-C] [-H] [-R] [-v] [-a] [-A] [-c] [-V] [-X] [-h] [-D] [-d] [-B] [-S] [-E] [-W] [-m] [-f myfile.conf]"
+	cecho "[INFO]" "$vert" -n && echo " utilisation: sudo $(basename "$scriptfullname") [-0] [-C] [-H] [-R] [-v] [-a] [-A] [-c] [-V] [-X] [-h] [-D] [-d] [-k] [-K] [-B] [-S] [-E] [-W] [-m] [-f myfile.conf]"
 	return 0
 }
 ################################################################################################################################
@@ -226,7 +235,7 @@ CHECK_DEPENDENCIES(){ # check if command exist
 HELP(){
 cat <<FIN
 > Utilisation :
-	sudo backupsystem [-0] [-C] [-H] [-R] [-v] [-a] [-A] [-c] [-V] [-X] [-h] [-D] [-d] [-B] [-S] [-E] [-W] [-m] [-f myfile.conf]
+	sudo backupsystem [-0] [-C] [-H] [-R] [-v] [-a] [-A] [-c] [-V] [-X] [-h] [-D] [-d] [-k] [-K] [-B] [-S] [-E] [-W] [-m] [-f myfile.conf]
 
 > Description :
 	Ce script doit être lancé avec les privilèges du superutilisateur root (voir les commandes sudo ou su).
@@ -262,13 +271,15 @@ Au premier lancement du script, il va créer des modèles des fichiers de config
 	-m              : envoie le log par email à la fin de la sauvegarde,
 			   nécessite l'installation et la configuration d'un logiciel smtp (comme msmtp),
 	-D              : supprime les sauvegardes de la machine,
+	-k		: supprime la sauvegarde SPÉCIFIQUE de la machine,
+	-K		: supprime les sauvegardes COMPLÈTE et ADDITIONNELLE de la machine,
 	-B		: supprime les restaurations de la machine,
 	-d              : efface les logs de la machine,
 	-S		: efface les fichiers de configuration du script,
 	-E		: supprime toutes les données du script (sauvegardes , restaurations, logs et fichiers de configuration),
 	-W		: supprime TOUT (les données du script et le script lui-même !),
 	-a              : lance une sauvegarde puis crée une archive tar.zst du dossier de sauvegarde,
-	-A              : transfère l'archive existante tar.zst (pas de sauvegarde préalable) dans le cloud avec rclone,
+	-A              : transfère l'archive existante tar.zst dans le cloud avec rclone,
 	-R              : restaure les sauvegardes COMPLÈTE, SPÉCIFIQUE et ADDITIONNELLE dans les dossiers définis,
 			   (point de montage local ou distant),
 	-C              : pour ne pas faire la sauvegarde/restauration COMPLÈTE et la sauvegarde/restauration ADDITIONNELLE,
@@ -914,7 +925,7 @@ LOADCONF(){ # charge la conf, contrôles, création arbo si besoin
 	fi
 }
 ################################################################################################################################
-DELETEBACKUPS(){ # suppression des sauvegardes
+DELETEALLBACKUPS(){ # suppression des sauvegardes
 	cecho "[INFO]" "$vert" -n && echo " Nous allons supprimer le contenu de la sauvegarde : $REPERTOIRE_DESTINATION_FALLBACK"
 	if [ "$TERMINAL" = "dumb" ] ; then
 		\rm -rf "${REPERTOIRE_DESTINATION_FALLBACK:?}"/{*,.[!.]*} 2>/dev/null
@@ -929,6 +940,60 @@ DELETEBACKUPS(){ # suppression des sauvegardes
 			trap stop_spinner EXIT
 			start_spinner
 			\rm -rf "${REPERTOIRE_DESTINATION_FALLBACK:?}"/{*,.[!.]*} 2>/dev/null
+			stop_spinner
+			echo "terminée."
+		else
+			cecho "[INFO]" "$vert" -n && echo " Suppression annulée par l'utilisateur... "
+		fi
+		echo
+	fi
+	return 0
+}
+################################################################################################################################
+DELETEBACKUP(){ # suppression de la sauvegarde SPÉCIFIQUE
+	cecho "[INFO]" "$vert" -n && echo " Nous allons supprimer le contenu de la sauvegarde SPÉCIFIQUE: $REPERTOIRE_DESTINATION_FALLBACK/$BASE_SOURCE$host"
+	if [ "$TERMINAL" = "dumb" ] ; then
+		\rm -rf "$REPERTOIRE_DESTINATION_FALLBACK/$BASE_SOURCE$host" 2>/dev/null
+	else
+		local INPUT_STRING="NA"
+		while [ "$INPUT_STRING" != "oui" ] && [ "$INPUT_STRING" != "non" ]; do
+			cecho "[ACTION]" "$magenta" -n && echo -n " Êtes vous d'accord (oui/non)? "
+			IFS= read -r INPUT_STRING
+		done
+		if [ "$INPUT_STRING" = "oui" ]; then
+			echo -n "Suppression "
+			trap stop_spinner EXIT
+			start_spinner
+			\rm -rf "$REPERTOIRE_DESTINATION_FALLBACK/$BASE_SOURCE$host" 2>/dev/null
+			stop_spinner
+			echo "terminée."
+		else
+			cecho "[INFO]" "$vert" -n && echo " Suppression annulée par l'utilisateur... "
+		fi
+		echo
+	fi
+	return 0
+}
+################################################################################################################################
+DELETEBACKUPFULL(){ # suppression de la sauvegarde COMPLÈTE et de la sauvegarde ADDITIONNELLE
+	cecho "[INFO]" "$vert" -n && echo " Nous allons supprimer le contenu de la sauvegarde SPÉCIFIQUE: $REPERTOIRE_DESTINATION_FALLBACK/full$host"
+	if [ "$TERMINAL" = "dumb" ] ; then
+		\rm -rf "$REPERTOIRE_DESTINATION_FALLBACK/full$host" 2>/dev/null
+		\rm -rf "$REPERTOIRE_DESTINATION_FALLBACK"/*.txt 2>/dev/null
+		\rm -rf "$REPERTOIRE_DESTINATION_FALLBACK"/*.list 2>/dev/null
+	else
+		local INPUT_STRING="NA"
+		while [ "$INPUT_STRING" != "oui" ] && [ "$INPUT_STRING" != "non" ]; do
+			cecho "[ACTION]" "$magenta" -n && echo -n " Êtes vous d'accord (oui/non)? "
+			IFS= read -r INPUT_STRING
+		done
+		if [ "$INPUT_STRING" = "oui" ]; then
+			echo -n "Suppression "
+			trap stop_spinner EXIT
+			start_spinner
+			\rm -rf "$REPERTOIRE_DESTINATION_FALLBACK/full$host" 2>/dev/null
+			\rm -rf "$REPERTOIRE_DESTINATION_FALLBACK"/*.txt 2>/dev/null
+			\rm -rf "$REPERTOIRE_DESTINATION_FALLBACK"/*.list 2>/dev/null
 			stop_spinner
 			echo "terminée."
 		else
@@ -1210,7 +1275,7 @@ OUTCOMES(){
 ################################################################################################################################
 [ "$TERMINAL" != "dumb" ] && clear
 CLEAN-TMP-FILES
-printbanner_centered " SCRIPT DE SAUVEGARDE v$version ($scriptfullname) " "*" "$bleu"
+printbanner_centered " SCRIPT DE SAUVEGARDE v$version ($scriptfullname $*) " "*" "$bleu"
 cecho "[INFO]" "$vert" -n && echo " Script démarré à $(dateEtheure)."
 CHECKROOT
 CHECK_DEPENDENCIES
@@ -1219,14 +1284,16 @@ CHECKHOSTNAME
 [ ! -e $CONF ] && CREATE-CONF-TEMPLATE
 # gestion de la ligne de commande
 OPTS_FROM_CMDLINE="$*"
-while getopts '0CHRXaAhvSVmdDBEWcf:' OPTION
+while getopts '0CHRXaAhvSVmdDBEWckKf:' OPTION
 do
 	case "$OPTION" in
 		0)	NOLOG="yes";;
 		v)	MODEF="v";;
 		h)	MODEF="h";;
+		k)	MODEF="k";;
+		K)  MODEF="K";;
 		a)	ARCHIVE="yes";;
-		A)	CLOUD="cloud" && NOROOT="yes" && NOHOME="yes";;
+		A)	CLOUD="cloud";;
 		D)	MODEF="D";;
 		d)	MODEF="d";;
 		B)	MODEF="B";;
@@ -1249,11 +1316,13 @@ shift "$((OPTIND -1))"
 LOADCONF
 case $MODEF in
 	d) 	DELETELOG && EXITCLEAN;;
-	D)	DELETEBACKUPS && EXITCLEAN;;
+	D)	DELETEALLBACKUPS && EXITCLEAN;;
+	k)  DELETEBACKUP && EXITCLEAN;;
+	K)  DELETEBACKUPFULL && EXITCLEAN;;
 	B) 	DELETERESTORE && EXITCLEAN;;
 	S) 	DELETESETTINGS && EXITCLEAN;;
-	E)  DELETEBACKUPS && DELETERESTORE && DELETESETTINGS && EXITCLEAN;;
-	W)  DELETEBACKUPS && DELETERESTORE && DELETESETTINGS && DELETESCRIPT && EXITCLEAN;;
+	E)  DELETEALLBACKUPS && DELETERESTORE && DELETESETTINGS && EXITCLEAN;;
+	W)  DELETEALLBACKUPS && DELETERESTORE && DELETESETTINGS && DELETESCRIPT && EXITCLEAN;;
 	v) 	VERSION;;
 	h) 	HELP;;
 	R) 	MODESCRIPT="restauration";;
