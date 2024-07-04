@@ -2,7 +2,7 @@
 Script de sauvegarde backupsystem basée sur rsync.
 
 ## Utilisation :
-**sudo backupsystem [-0] [-C] [-H] [-R] [-v] [-a] [-A] [-c] [-V] [-X] [-h] [-D] [-d] [-B] [-S] [-E] [-W] [-m] [-f myfile.conf]**
+**sudo backupsystem [-0] [-C] [-H] [-R] [-v] [-a] [-A] [-c] [-V] [-X] [-h] [-D] [-d] [-k] [-K] [-B] [-S] [-E] [-W] [-m] [-f myfile.conf]**
 
 
 ## Description :
@@ -53,6 +53,8 @@ Au premier lancement du script, il va créer des modèles des fichiers de config
 -m              : envoie le log par email à la fin de la sauvegarde,
 		  		  nécessite l'installation et la configuration d'un logiciel smtp (comme msmtp),
 -D              : supprime les sauvegardes de la machine,
+-k				: supprime la sauvegarde SPÉCIFIQUE de la machine,
+-K				: supprime les sauvegardes COMPLÈTE et ADDITIONNELLE de la machine,
 -B				: supprime les restaurations de la machine,
 -d              : efface les logs de la machine,
 -S				: efface les fichiers de configuration du script,
