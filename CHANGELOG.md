@@ -1,3 +1,8 @@
+# Nouveautés backupsystem 1.4.2
+  - l'option -A se fait maintenant en lançant une sauvegarde préalable (rappel : -C -H pour ne pas lancer de sauvegarde)
+  - ajout de l'option -k pour supprimer la sauvegarde SPÉCIFIQUE
+  - ajout de l'option -K pour supprimer les sauvegardes COMPLÈTE et ADDITIONNELLE
+
 # Nouveautés backupsystem 1.4.0
 **Inversion de 2 options :**
 
