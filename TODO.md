@@ -4,3 +4,5 @@
 
 - Amélioration de la gestion des erreurs.
 
+- Mode multi-source (sauvegarde spécifique)
+
