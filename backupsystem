@@ -1,28 +1,29 @@
 #!/bin/bash
-version="1.4.2"
+version="1.4.3"
 #################################################
 # Copyright OLIVIER LORILLU                     #
 # ce script est sous license GPL                #
 # https://www.gnu.org/licenses/gpl.html         #
 # To do List :                                  #
-#			   - mode interactif				#
+#			   - mode interactif	            #
 #			   - set -e ?                       #
 #              - multi dir backup specifique    #
 #################################################
-# Changelog 1.4.2
-#   - l'option -A se fait maintenant en lançant une sauvegarde préalable (si on veut on peut ajouter -C -H pour ne pas lancer de sauvegarde)
-#   - ajout de l'option -k pour supprimer la sauvegarde SPÉCIFIQUE
-#   - ajout de l'option -K pour supprimer les sauvegardes COMPLÈTE et ADDITIONNELLE
-#
-#
-#
-#
+# Changelog 1.4.3
+#   - ajout de l'affichage de la ligne de commande dans la bannière d'accueil principale
+#	- suppression des fichiers services utilisateur (généré par systemctl --user --type service list-unit-files) s'ils sont vides
+#   - lorsque le script pose des questions à l'utilisateur, les réponses en majuscules sont maintenant gérées (OUI=oui, OuI=oui, ouI=oui...)
+#   - changement arborescence de sauvegarde (maintenant $HOSTNAME/{specific,full,log})
+#   - add time & date in logs filename (=> JourMoisAnnée:HeurehMinutes_nombrealéatoire)
+#   - correction bugs
 set -u
 #set -e
 set -o pipefail
 declare -i spinner_pid=1
 declare -i tail_pid=1
 scriptfullname="$0"
+cmdline=" $*"
+[ "$cmdline" = " " ] && cmdline=""
 host=""
 MODEF=""
 OUTCOME=""
@@ -194,6 +195,7 @@ function abspath() { # fonction qui renvoit le chemin absolu d un fichier
 CLEAN-TMP-FILES(){
 	\rm -f /tmp/backupsystem-* 2>/dev/null
 	\rm -f /tmp/output_cmds-* 2>/dev/null
+	\rm -f "$fileusers" 2>/dev/null
 	return 0
 }
 ################################################################################################################################
@@ -223,7 +225,7 @@ EXITCLEAN(){
 CHECK_DEPENDENCIES(){ # check if command exist
 	local cmdmissing="no"
 	local i=""
-	for i in cat sort ls cp rclone rsync rm awk sed tr grep numfmt tput nice df du mkdir tee tar zstdmt touch tail head find basename dirname date; do
+	for i in cat sort ls cp rm rclone rsync awk sed tr grep numfmt tput nice df du mkdir tee tar zstdmt touch tail head find basename dirname date; do
 		if ! exists $i ; then
 			cecho "[ERREUR]" "$rouge" -n && echo " La commande $i est manquante, veuillez l'installer."
 			cmdmissing="yes"
@@ -279,7 +281,7 @@ Au premier lancement du script, il va créer des modèles des fichiers de config
 	-E		: supprime toutes les données du script (sauvegardes , restaurations, logs et fichiers de configuration),
 	-W		: supprime TOUT (les données du script et le script lui-même !),
 	-a              : lance une sauvegarde puis crée une archive tar.zst du dossier de sauvegarde,
-	-A              : transfère l'archive existante tar.zst dans le cloud avec rclone,
+	-A              : transfère l archive existante tar.zst dans le cloud avec rclone,
 	-R              : restaure les sauvegardes COMPLÈTE, SPÉCIFIQUE et ADDITIONNELLE dans les dossiers définis,
 			   (point de montage local ou distant),
 	-C              : pour ne pas faire la sauvegarde/restauration COMPLÈTE et la sauvegarde/restauration ADDITIONNELLE,
@@ -329,12 +331,12 @@ BACKUP(){ # sauvegarde du dossier $REPERTOIRE_SOURCE
 		cecho "[INFO]" "$vert" -n | tee -a "$LOG" && echo -n " Sauvegarde du dossier $REPERTOIRE_SOURCE " | tee -a "$LOG"
 		echo >> "$LOG"
 		[ "$OUTCOME" = "verbose2" ] && echo
-		cecho "[INFO]" "$vert" -n >> "$LOGRSYNC" && echo " Ligne de commande : nice -n $NICENESS rsync $RSYNC_OPTS_DIR_SOURCE $DELETE_HOME --exclude-from=$EXCLUSION_HOME --filter \"- $REPERTOIRE_DESTINATION_FALLBACK\"/* \"$REPERTOIRE_SOURCE\" \"$REPERTOIRE_DESTINATION/$BASE_SOURCE$host\"" >> "$LOGRSYNC"
-		cecho "[INFO]" "$vert" -n >> "$LOG" && echo " Ligne de commande : nice -n $NICENESS rsync $RSYNC_OPTS_DIR_SOURCE $DELETE_HOME --exclude-from=$EXCLUSION_HOME --filter \"- $REPERTOIRE_DESTINATION_FALLBACK\"/* \"$REPERTOIRE_SOURCE\" \"$REPERTOIRE_DESTINATION/$BASE_SOURCE$host\"" >> "$LOG"
+		cecho "[INFO]" "$vert" -n >> "$LOGRSYNC" && echo " Ligne de commande : nice -n $NICENESS rsync $RSYNC_OPTS_DIR_SOURCE $DELETE_HOME --exclude-from=$EXCLUSION_HOME --filter \"- $REPERTOIRE_DESTINATION_FALLBACK\"/* \"$REPERTOIRE_SOURCE\" \"$REPERTOIRE_DESTINATION/specific\"" >> "$LOGRSYNC"
+		cecho "[INFO]" "$vert" -n >> "$LOG" && echo " Ligne de commande : nice -n $NICENESS rsync $RSYNC_OPTS_DIR_SOURCE $DELETE_HOME --exclude-from=$EXCLUSION_HOME --filter \"- $REPERTOIRE_DESTINATION_FALLBACK\"/* \"$REPERTOIRE_SOURCE\" \"$REPERTOIRE_DESTINATION/specific\"" >> "$LOG"
 		echo >> "$LOGRSYNC"
 		[ "$OUTCOME" != "verbose2" ] && { trap stop_spinner EXIT && start_spinner; }
 		# shellcheck disable=SC2086
-		nice -n "$NICENESS" "rsync" $RSYNC_OPTS_DIR_SOURCE $DELETE_HOME --exclude-from=$EXCLUSION_HOME --filter "- $REPERTOIRE_DESTINATION_FALLBACK"/* "$REPERTOIRE_SOURCE" "$REPERTOIRE_DESTINATION/$BASE_SOURCE$host" >> "$LOGRSYNC" 2>&1
+		nice -n "$NICENESS" "rsync" $RSYNC_OPTS_DIR_SOURCE $DELETE_HOME --exclude-from=$EXCLUSION_HOME --filter "- $REPERTOIRE_DESTINATION_FALLBACK"/* "$REPERTOIRE_SOURCE" "$REPERTOIRE_DESTINATION/specific" >> "$LOGRSYNC" 2>&1
 		[ "$OUTCOME" != "verbose2" ] && { stop_spinner && echo "terminée."; }
 		OUTCOME_RSYNC
 	else
@@ -356,20 +358,20 @@ BACKUPFULL(){ # sauvegarde complète du système
 		echo >> "$LOGRSYNC"
 		echo >> "$LOG"
 		if [ -d "$REPERTOIRE_SOURCE" ]; then
-			cecho "[INFO]" "$vert" -n >> "$LOGRSYNC" && echo " Ligne de commande : nice -n $NICENESS rsync $RSYNC_OPTS_FULL $DELETE --exclude-from=$EXCLUSION_FULL --filter \"- $REPERTOIRE_DESTINATION_FALLBACK/\"* --filter \"- $REPERTOIRE_SOURCE/\"* / \"$REPERTOIRE_DESTINATION/full$host\"" >> "$LOGRSYNC"
-			cecho "[INFO]" "$vert" -n >> "$LOG" && echo " Ligne de commande : nice -n $NICENESS rsync $RSYNC_OPTS_FULL $DELETE --exclude-from=$EXCLUSION_FULL --filter \"- $REPERTOIRE_DESTINATION_FALLBACK/\"* --filter \"- $REPERTOIRE_SOURCE/\"* / \"$REPERTOIRE_DESTINATION/full$host\"" >> "$LOG"
+			cecho "[INFO]" "$vert" -n >> "$LOGRSYNC" && echo " Ligne de commande : nice -n $NICENESS rsync $RSYNC_OPTS_FULL $DELETE --exclude-from=$EXCLUSION_FULL --filter \"- $REPERTOIRE_DESTINATION_FALLBACK/\"* --filter \"- $REPERTOIRE_SOURCE/\"* / \"$REPERTOIRE_DESTINATION/full\"" >> "$LOGRSYNC"
+			cecho "[INFO]" "$vert" -n >> "$LOG" && echo " Ligne de commande : nice -n $NICENESS rsync $RSYNC_OPTS_FULL $DELETE --exclude-from=$EXCLUSION_FULL --filter \"- $REPERTOIRE_DESTINATION_FALLBACK/\"* --filter \"- $REPERTOIRE_SOURCE/\"* / \"$REPERTOIRE_DESTINATION/full\"" >> "$LOG"
 			echo >> "$LOGRSYNC"
 			[ "$OUTCOME" != "verbose2" ] && { trap stop_spinner EXIT && start_spinner; }
 			# shellcheck disable=SC2086
-			nice -n "$NICENESS" "rsync" $RSYNC_OPTS_FULL $DELETE --exclude-from=$EXCLUSION_FULL --filter "- $REPERTOIRE_DESTINATION_FALLBACK/"* --filter "- $REPERTOIRE_SOURCE/"* / "$REPERTOIRE_DESTINATION/full$host" >> "$LOGRSYNC" 2>&1
+			nice -n "$NICENESS" "rsync" $RSYNC_OPTS_FULL $DELETE --exclude-from=$EXCLUSION_FULL --filter "- $REPERTOIRE_DESTINATION_FALLBACK/"* --filter "- $REPERTOIRE_SOURCE/"* / "$REPERTOIRE_DESTINATION/full" >> "$LOGRSYNC" 2>&1
 			[ "$OUTCOME" != "verbose2" ] && stop_spinner
 		else
-			cecho "[INFO]" "$vert" -n >> "$LOGRSYNC" && echo " Ligne de commande : nice -n $NICENESS rsync $RSYNC_OPTS_FULL $DELETE --exclude-from=$EXCLUSION_FULL --filter \"- $REPERTOIRE_DESTINATION_FALLBACK/\"* / \"$REPERTOIRE_DESTINATION/full$host\"" >> "$LOGRSYNC"
-			cecho "[INFO]" "$vert" -n >> "$LOG" && echo " Ligne de commande : nice -n $NICENESS rsync $RSYNC_OPTS_FULL $DELETE --exclude-from=$EXCLUSION_FULL --filter \"- $REPERTOIRE_DESTINATION_FALLBACK/\"* / \"$REPERTOIRE_DESTINATION/full$host\"" >> "$LOG"
+			cecho "[INFO]" "$vert" -n >> "$LOGRSYNC" && echo " Ligne de commande : nice -n $NICENESS rsync $RSYNC_OPTS_FULL $DELETE --exclude-from=$EXCLUSION_FULL --filter \"- $REPERTOIRE_DESTINATION_FALLBACK/\"* / \"$REPERTOIRE_DESTINATION/full\"" >> "$LOGRSYNC"
+			cecho "[INFO]" "$vert" -n >> "$LOG" && echo " Ligne de commande : nice -n $NICENESS rsync $RSYNC_OPTS_FULL $DELETE --exclude-from=$EXCLUSION_FULL --filter \"- $REPERTOIRE_DESTINATION_FALLBACK/\"* / \"$REPERTOIRE_DESTINATION/full\"" >> "$LOG"
 			echo >> "$LOGRSYNC"
 			[ "$OUTCOME" != "verbose2" ] && { trap stop_spinner EXIT && start_spinner; }
 			# shellcheck disable=SC2086
-			nice -n "$NICENESS" "rsync" $RSYNC_OPTS_FULL $DELETE --exclude-from=$EXCLUSION_FULL --filter "- $REPERTOIRE_DESTINATION_FALLBACK/*" / "$REPERTOIRE_DESTINATION/full$host" >> "$LOGRSYNC" 2>&1
+			nice -n "$NICENESS" "rsync" $RSYNC_OPTS_FULL $DELETE --exclude-from=$EXCLUSION_FULL --filter "- $REPERTOIRE_DESTINATION_FALLBACK/*" / "$REPERTOIRE_DESTINATION/full" >> "$LOGRSYNC" 2>&1
 			[ "$OUTCOME" != "verbose2" ] && stop_spinner
 		fi
 		[ "$OUTCOME" = "verbose2" ] && sleep 1 || echo "terminée."
@@ -389,7 +391,7 @@ BACKUPCRON(){ # sauvegarde des crontab utilisateurs et globale
 		local cronroot="$TEMP_DIR/crontab.root.txt"
 		crontab -l > "$cronroot" 2>/dev/null
 		if [ ! -s "$cronroot" ]; then # fichier vide, on supprime
-			rm -f "$cronroot" 2>/dev/null
+			\rm -f "$cronroot" 2>/dev/null
 			cecho "[INFO]" "$vert" -n | tee -a "$LOG" && echo -n " Fichiers " | tee -a "$LOG"
 		else
 			cecho "[INFO]" "$vert" -n | tee -a "$LOG" && echo -n " Fichiers $(basename "$cronroot"), " | tee -a "$LOG"
@@ -400,7 +402,7 @@ BACKUPCRON(){ # sauvegarde des crontab utilisateurs et globale
 			local cronusers="$TEMP_DIR/crontab.$USERLOCAL.txt"
 			crontab -l -u "$USERLOCAL" > "$cronusers" 2>/dev/null
 			if [ ! -s "$cronusers" ]; then # fichier vide, on supprime
-				rm -f "$cronusers" 2>/dev/null
+				\rm -f "$cronusers" 2>/dev/null
 			else
 				echo -n "$(basename "$cronusers"), " | tee -a "$LOG"
 			fi
@@ -408,7 +410,7 @@ BACKUPCRON(){ # sauvegarde des crontab utilisateurs et globale
 		local cron="$TEMP_DIR/crontab.global.txt"
 		\cp /etc/crontab "$cron" 2>/dev/null
 		if [ ! -s "$cron" ]; then # fichier vide, on supprime
-			rm -f "$cron" 2>/dev/null
+			\rm -f "$cron" 2>/dev/null
 		else
 			echo -n "$(basename "$cron"), " | tee -a "$LOG"
 		fi
@@ -424,9 +426,9 @@ BACKUPPKG(){ # sauvegarde de la liste des paquets installés
 		local fpk="$TEMP_DIR/flatpak.list"
 		if exists flatpak ; then
 			NOFLATPAK="no"
-			nice -n "$NICENESS" flatpak list > "$fpk"
+			nice -n "$NICENESS" flatpak list --columns=name,version,origin,application,size > "$fpk"
 			if [ ! -s "$fpk" ]; then # fichier vide
-				rm -f "$fpk" 2>/dev/null
+				\rm -f "$fpk" 2>/dev/null
 			else
 				echo -n "$(basename "$fpk"), " | tee -a "$LOG"
 			fi
@@ -471,7 +473,11 @@ BACKUPLIST(){ # sauvegarde des listes de fichiers, services, ...
 			USERLOCAL="$line"
 			local services="$TEMP_DIR/services-$USERLOCAL.list"
 			$systemctl --user -M "$USERLOCAL"@ --type service list-unit-files > "$services" 2>/dev/null
-			echo -n "$(basename "$services"), " | tee -a "$LOG"
+			if [ ! -s "$services" ]; then # fichier vide, on supprime
+				\rm -f "$services" 2>/dev/null
+			else
+				echo -n "$(basename "$services"), " | tee -a "$LOG"
+			fi
 		done < <(cat "$fileusers")
 	# list of systemd units system
 		local services2="$TEMP_DIR/services-system.list"
@@ -804,23 +810,26 @@ CHECKCONF(){
 		cecho "[ALERTE]" "$jaune" -n && echo " Attention, $RESTORE_DIR_ROOT n'existe pas (nécessaire pour la restauration)."
 	fi
 	REPERTOIRE_DESTINATION="$REPERTOIRE_DESTINATION/$host"
+	LOGDIR="$REPERTOIRE_DESTINATION/log"
+	SPEC_BKPDIR="$REPERTOIRE_DESTINATION/specific"
+	FULL_BKPDIR="$REPERTOIRE_DESTINATION/full"
 	mkdir "$REPERTOIRE_DESTINATION" 2>/dev/null
-	mkdir "$REPERTOIRE_DESTINATION/log$host" 2>/dev/null
-	mkdir "$REPERTOIRE_DESTINATION/$BASE_SOURCE$host" 2>/dev/null
-	mkdir "$REPERTOIRE_DESTINATION/full$host" 2>/dev/null
-	datel="$(\date +%s)"
-	LOG="/tmp/backupsystem-$datel.log"
-	LOGRSYNC="/tmp/output_cmds-$datel.txt"
-	LOGFINAL="$REPERTOIRE_DESTINATION/log$host/backupsystem-$datel.log"
-	LOGRSYNCFINAL="$REPERTOIRE_DESTINATION/log$host/output_cmds-$datel.txt"
+	mkdir "$LOGDIR" 2>/dev/null
+	mkdir "$SPEC_BKPDIR" 2>/dev/null
+	mkdir "$FULL_BKPDIR" 2>/dev/null
+	datel="_$(\date '+%d%B%Y:%Hh%M')_$RANDOM"
+	LOG="/tmp/backupsystem${datel}.log"
+	LOGRSYNC="/tmp/outputcmds${datel}.txt"
+	LOGFINAL="$LOGDIR/backupsystem${datel}.log"
+	LOGRSYNCFINAL="$LOGDIR/outputcmds${datel}.txt"
 	touch "$LOG"
 	touch "$LOGRSYNC"
 	cecho "[INFO]" "$vert" -n >> "$LOG" && echo " Version du script : $version" >> "$LOG"
 	cecho "[INFO]" "$vert" -n >> "$LOG" && echo " Chemin absolu du script : $(dirname "$scriptfullname")" >> "$LOG"
-	cecho "[INFO]" "$vert" -n >> "$LOG" && echo " Options du script (ligne de commande) : $OPTS_FROM_CMDLINE" >> "$LOG"
+	cecho "[INFO]" "$vert" -n >> "$LOG" && echo " Options du script (ligne de commande) : $cmdline" >> "$LOG"
 	[ "$MODEF" = "" ] || [ "$MODEF" = "c" ] && cecho "[INFO]" "$vert" -n >> "$LOG" && echo " Dossier spécifique à sauvegarder : $REPERTOIRE_SOURCE" >> "$LOG"
 	if [ ! -d "$REPERTOIRE_SOURCE" ] ; then
-		\rm -rf "${REPERTOIRE_DESTINATION:?}/$BASE_SOURCE$host" 2>/dev/null
+		\rm -rf "$SPEC_BKPDIR" 2>/dev/null
 		if [ "$NOHOME" = "yes" ]; then
 			cecho "[ALERTE]" "$jaune" -n | tee -a "$LOG" && echo " Le dossier spécifique à sauvegarder $REPERTOIRE_SOURCE (voir $CONF) n'existe pas..." | tee -a "$LOG"
 		else
@@ -884,11 +893,11 @@ LOADCONF(){ # charge la conf, contrôles, création arbo si besoin
 		BASE_SOURCE=$(basename "$REPERTOIRE_SOURCE")
 		cecho "[INFO]" "$vert" -n > $LOGFALLBACK && echo " Lecture du fichier de configuration $CONF" >> $LOGFALLBACK
 		echo "Hostname : $host" >> $LOGFALLBACK
-		\date >> $LOGFALLBACK
+		dateEtheure >> $LOGFALLBACK
 	else
 		cecho "[ERREUR]" "$rouge" -n && echo " $CONF n'existe pas." | tee $LOGFALLBACK
 		echo "Hostname : $host" >> $LOGFALLBACK
-		\date >> $LOGFALLBACK
+		dateEtheure >> $LOGFALLBACK
 		exit 1
 	fi
 	if [ "$DELETE" = "Y" ] || [ "$DELETE" = "y" ]; then # mode synchro
@@ -907,7 +916,7 @@ LOADCONF(){ # charge la conf, contrôles, création arbo si besoin
 	if [ ! -d "$REPERTOIRE_DESTINATION" ]; then
 		cecho "[ERREUR]" "$rouge" -n | tee $LOGFALLBACK && echo " Le dossier cible de sauvegarde ($REPERTOIRE_DESTINATION) n'existe pas. Merci de vérifier $CONF." | tee -a $LOGFALLBACK
 		echo "Hostname : $host" >> $LOGFALLBACK
-		\date >> $LOGFALLBACK
+		dateEtheure >> $LOGFALLBACK
 		fault="ok"
 		LOGRSYNC=""
 		LOG=""
@@ -934,6 +943,7 @@ DELETEALLBACKUPS(){ # suppression des sauvegardes
 		while [ "$INPUT_STRING" != "oui" ] && [ "$INPUT_STRING" != "non" ]; do
 			cecho "[ACTION]" "$magenta" -n && echo -n " Êtes vous d'accord (oui/non)? "
 			IFS= read -r INPUT_STRING
+			INPUT_STRING=${INPUT_STRING,,} # tout en minuscules
 		done
 		if [ "$INPUT_STRING" = "oui" ]; then
 			echo -n "Suppression "
@@ -951,20 +961,21 @@ DELETEALLBACKUPS(){ # suppression des sauvegardes
 }
 ################################################################################################################################
 DELETEBACKUP(){ # suppression de la sauvegarde SPÉCIFIQUE
-	cecho "[INFO]" "$vert" -n && echo " Nous allons supprimer le contenu de la sauvegarde SPÉCIFIQUE: $REPERTOIRE_DESTINATION_FALLBACK/$BASE_SOURCE$host"
+	cecho "[INFO]" "$vert" -n && echo " Nous allons supprimer le contenu de la sauvegarde SPÉCIFIQUE: $SPEC_BKPDIR"
 	if [ "$TERMINAL" = "dumb" ] ; then
-		\rm -rf "$REPERTOIRE_DESTINATION_FALLBACK/$BASE_SOURCE$host" 2>/dev/null
+		\rm -rf "${SPEC_BKPDIR:?}/" 2>/dev/null
 	else
 		local INPUT_STRING="NA"
 		while [ "$INPUT_STRING" != "oui" ] && [ "$INPUT_STRING" != "non" ]; do
 			cecho "[ACTION]" "$magenta" -n && echo -n " Êtes vous d'accord (oui/non)? "
 			IFS= read -r INPUT_STRING
+			INPUT_STRING=${INPUT_STRING,,} # tout en minuscules
 		done
 		if [ "$INPUT_STRING" = "oui" ]; then
 			echo -n "Suppression "
 			trap stop_spinner EXIT
 			start_spinner
-			\rm -rf "$REPERTOIRE_DESTINATION_FALLBACK/$BASE_SOURCE$host" 2>/dev/null
+			\rm -rf "${SPEC_BKPDIR:?}/" 2>/dev/null
 			stop_spinner
 			echo "terminée."
 		else
@@ -976,24 +987,25 @@ DELETEBACKUP(){ # suppression de la sauvegarde SPÉCIFIQUE
 }
 ################################################################################################################################
 DELETEBACKUPFULL(){ # suppression de la sauvegarde COMPLÈTE et de la sauvegarde ADDITIONNELLE
-	cecho "[INFO]" "$vert" -n && echo " Nous allons supprimer le contenu de la sauvegarde SPÉCIFIQUE: $REPERTOIRE_DESTINATION_FALLBACK/full$host"
+	cecho "[INFO]" "$vert" -n && echo " Nous allons supprimer le contenu de la sauvegarde COMPLÈTE et de la sauvegarde ADDITIONNELLE: $FULL_BKPDIR"
 	if [ "$TERMINAL" = "dumb" ] ; then
-		\rm -rf "$REPERTOIRE_DESTINATION_FALLBACK/full$host" 2>/dev/null
-		\rm -rf "$REPERTOIRE_DESTINATION_FALLBACK"/*.txt 2>/dev/null
-		\rm -rf "$REPERTOIRE_DESTINATION_FALLBACK"/*.list 2>/dev/null
+		\rm -rf "${FULL_BKPDIR:?}/" 2>/dev/null
+		\rm -rf "${REPERTOIRE_DESTINATION_FALLBACK:?}"/*.txt 2>/dev/null
+		\rm -rf "${REPERTOIRE_DESTINATION_FALLBACK:?}"/*.list 2>/dev/null
 	else
 		local INPUT_STRING="NA"
 		while [ "$INPUT_STRING" != "oui" ] && [ "$INPUT_STRING" != "non" ]; do
 			cecho "[ACTION]" "$magenta" -n && echo -n " Êtes vous d'accord (oui/non)? "
 			IFS= read -r INPUT_STRING
+			INPUT_STRING=${INPUT_STRING,,} # tout en minuscules
 		done
 		if [ "$INPUT_STRING" = "oui" ]; then
 			echo -n "Suppression "
 			trap stop_spinner EXIT
 			start_spinner
-			\rm -rf "$REPERTOIRE_DESTINATION_FALLBACK/full$host" 2>/dev/null
-			\rm -rf "$REPERTOIRE_DESTINATION_FALLBACK"/*.txt 2>/dev/null
-			\rm -rf "$REPERTOIRE_DESTINATION_FALLBACK"/*.list 2>/dev/null
+			\rm -rf "${FULL_BKPDIR:?}/" 2>/dev/null
+			\rm -rf "${REPERTOIRE_DESTINATION_FALLBACK:?}"/*.txt 2>/dev/null
+			\rm -rf "${REPERTOIRE_DESTINATION_FALLBACK:?}"/*.list 2>/dev/null
 			stop_spinner
 			echo "terminée."
 		else
@@ -1005,22 +1017,23 @@ DELETEBACKUPFULL(){ # suppression de la sauvegarde COMPLÈTE et de la sauvegarde
 }
 ################################################################################################################################
 DELETELOG(){ # suppression des logs
-	cecho "[INFO]" "$vert" -n && echo " Nous allons supprimer les logs des sauvegardes : $REPERTOIRE_DESTINATION_FALLBACK/log$host"
+	cecho "[INFO]" "$vert" -n && echo " Nous allons supprimer les logs des sauvegardes : $LOGDIR"
 	if [ "$TERMINAL" = "dumb" ] ; then
-		\rm -f "$REPERTOIRE_DESTINATION_FALLBACK/log$host"/*.log 2>/dev/null
-		\rm -f "$REPERTOIRE_DESTINATION_FALLBACK/log$host"/*.txt 2>/dev/null
+		\rm -f "${LOGDIR:?}"/*.log 2>/dev/null
+		\rm -f "${LOGDIR:?}"/*.txt 2>/dev/null
 	else
 		local INPUT_STRING="NA"
 		while [ "$INPUT_STRING" != "oui" ] && [ "$INPUT_STRING" != "non" ]; do
 			cecho "[ACTION]" "$magenta" -n && echo -n " Êtes vous d'accord (oui/non)? "
 			IFS= read -r INPUT_STRING
+			INPUT_STRING=${INPUT_STRING,,} # tout en minuscules
 		done
 		if [ "$INPUT_STRING" = "oui" ]; then
 			echo -n "Suppression "
 			trap stop_spinner EXIT
 			start_spinner
-			\rm -f "$REPERTOIRE_DESTINATION_FALLBACK/log$host"/*.log 2>/dev/null
-			\rm -f "$REPERTOIRE_DESTINATION_FALLBACK/log$host"/*.txt 2>/dev/null
+			\rm -f "${LOGDIR:?}"/*.log 2>/dev/null
+			\rm -f "${LOGDIR:?}"/*.txt 2>/dev/null
 			stop_spinner
 			echo "terminée."
 		else
@@ -1040,6 +1053,7 @@ DELETESETTINGS(){ # suppression des paramètres de conf /etc/backupsystem
 		while [ "$INPUT_STRING" != "oui" ] && [ "$INPUT_STRING" != "non" ]; do
 			cecho "[ACTION]" "$magenta" -n && echo -n " Êtes vous d'accord (oui/non)? "
 			IFS= read -r INPUT_STRING
+			INPUT_STRING=${INPUT_STRING,,} # tout en minuscules
 		done
 		if [ "$INPUT_STRING" = "oui" ]; then
 			echo -n "Suppression en cours... "
@@ -1063,6 +1077,7 @@ DELETERESTORE(){
 		while [ "$INPUT_STRING" != "oui" ] && [ "$INPUT_STRING" != "non" ]; do
 			cecho "[ACTION]" "$magenta" -n && echo -n " Êtes vous d'accord (oui/non)? "
 			IFS= read -r INPUT_STRING
+			INPUT_STRING=${INPUT_STRING,,} # tout en minuscules
 		done
 		if [ "$INPUT_STRING" = "oui" ]; then
 			echo -n "Suppression "
@@ -1089,6 +1104,7 @@ DELETESCRIPT(){
 		while [ "$INPUT_STRING" != "oui" ] && [ "$INPUT_STRING" != "non" ]; do
 			cecho "[ACTION]" "$magenta" -n && echo -n " Êtes vous d'accord (oui/non)? "
 			IFS= read -r INPUT_STRING
+			INPUT_STRING=${INPUT_STRING,,} # tout en minuscules
 		done
 		if [ "$INPUT_STRING" = "oui" ]; then
 			echo -n "Suppression en cours... "
@@ -1230,9 +1246,9 @@ ENDLOG(){ # fin du log
 ################################################################################################################################
 BACKUPLOG(){
 	# shellcheck disable=SC2086
-	nice -n "$NICENESS" "rsync" $RSYNC_OPTS_DIR_SOURCE "$LOG" "$REPERTOIRE_DESTINATION/log$host/" > /dev/null 2>&1
+	nice -n "$NICENESS" "rsync" $RSYNC_OPTS_DIR_SOURCE "$LOG" "$REPERTOIRE_DESTINATION/log/" > /dev/null 2>&1
 	# shellcheck disable=SC2086
-	nice -n "$NICENESS" "rsync" $RSYNC_OPTS_DIR_SOURCE "$LOGRSYNC" "$REPERTOIRE_DESTINATION/log$host/" > /dev/null 2>&1
+	nice -n "$NICENESS" "rsync" $RSYNC_OPTS_DIR_SOURCE "$LOGRSYNC" "$REPERTOIRE_DESTINATION/log/" > /dev/null 2>&1
 	return 0
 }
 ################################################################################################################################
@@ -1275,7 +1291,7 @@ OUTCOMES(){
 ################################################################################################################################
 [ "$TERMINAL" != "dumb" ] && clear
 CLEAN-TMP-FILES
-printbanner_centered " SCRIPT DE SAUVEGARDE v$version ($scriptfullname $*) " "*" "$bleu"
+printbanner_centered " SCRIPT DE SAUVEGARDE v$version ($scriptfullname$cmdline) " "*" "$bleu"
 cecho "[INFO]" "$vert" -n && echo " Script démarré à $(dateEtheure)."
 CHECKROOT
 CHECK_DEPENDENCIES
@@ -1283,8 +1299,9 @@ CHECKDISTRO
 CHECKHOSTNAME
 [ ! -e $CONF ] && CREATE-CONF-TEMPLATE
 # gestion de la ligne de commande
-OPTS_FROM_CMDLINE="$*"
-while getopts '0CHRXaAhvSVmdDBEWckKf:' OPTION
+#OPTS_FROM_CMDLINE="$*"
+#OPTS_FROM_CMDLINE="$cmdline"
+while getopts ':0CHRXaAhvSVmdDBEWckKf:' OPTION
 do
 	case "$OPTION" in
 		0)	NOLOG="yes";;
@@ -1315,14 +1332,14 @@ done
 shift "$((OPTIND -1))"
 LOADCONF
 case $MODEF in
-	d) 	DELETELOG && EXITCLEAN;;
+	d)	DELETELOG && EXITCLEAN;;
 	D)	DELETEALLBACKUPS && EXITCLEAN;;
-	k)  DELETEBACKUP && EXITCLEAN;;
-	K)  DELETEBACKUPFULL && EXITCLEAN;;
+	k)      DELETEBACKUP && EXITCLEAN;;
+	K)      DELETEBACKUPFULL && EXITCLEAN;;
 	B) 	DELETERESTORE && EXITCLEAN;;
 	S) 	DELETESETTINGS && EXITCLEAN;;
-	E)  DELETEALLBACKUPS && DELETERESTORE && DELETESETTINGS && EXITCLEAN;;
-	W)  DELETEALLBACKUPS && DELETERESTORE && DELETESETTINGS && DELETESCRIPT && EXITCLEAN;;
+	E)      DELETEALLBACKUPS && DELETERESTORE && DELETESETTINGS && EXITCLEAN;;
+	W)      DELETEALLBACKUPS && DELETERESTORE && DELETESETTINGS && DELETESCRIPT && EXITCLEAN;;
 	v) 	VERSION;;
 	h) 	HELP;;
 	R) 	MODESCRIPT="restauration";;
@@ -1334,14 +1351,14 @@ MANAGESWAP
 INITLOG
 case $MODESCRIPT in
 	"sauvegarde")	BACKUP
-					BACKUPFULL
-					BACKUPCRON
-					BACKUPPKG
-					BACKUPLIST;;
+			BACKUPFULL
+			BACKUPCRON
+			BACKUPPKG
+			BACKUPLIST;;
 	"restauration")	RESTOREFULL
-					RESTOREADDITIONALFILES
-					RESTORE
-					ARCHIVE="no";;
+			RESTOREADDITIONALFILES
+			RESTORE
+			ARCHIVE="no";;
 esac
 CHECKERROR
 ENDLOG
