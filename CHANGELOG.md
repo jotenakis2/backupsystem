@@ -1,3 +1,11 @@
+# Nouveautés backupsystem 1.4.3
+  - ajout de l'affichage de la ligne de commande dans la bannière d'accueil principale
+  - suppression des fichiers services utilisateur (généré par systemctl --user --type service list-unit-files) s'ils sont vides
+  - lorsque le script pose des questions à l'utilisateur, les réponses en majuscules sont maintenant gérées (OUI=oui, OuI=oui, ouI=oui...)
+  - changement arborescence de sauvegarde (maintenant $HOSTNAME/{specific,full,log})
+  - ajout date et heure dans les noms de fichiers de logs (=> JourMoisAnnée:HeurehMinutes_nombrealéatoire)
+  - correction bugs
+
 # Nouveautés backupsystem 1.4.2
   - l'option -A se fait maintenant en lançant une sauvegarde préalable (rappel : -C -H pour ne pas lancer de sauvegarde)
   - ajout de l'option -k pour supprimer la sauvegarde SPÉCIFIQUE
