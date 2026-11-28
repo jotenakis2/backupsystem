@@ -1,3 +1,6 @@
+superseeded by backupsystemNG 
+https://github.com/jotenakis2/backupsystemNG
+
 # BACKUPSYSTEM
 Script de sauvegarde backupsystem basée sur rsync.
 
